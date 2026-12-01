@@ -18122,7 +18122,7 @@ ${includeHashtags ? '#ninjacreami #ninjacreamirecipe #proteinicecream #highprote
         min: 5,
         max: 45,
         serving: 20,
-        perServing: { kcal: 0, p: 0, c: 20, f: 0 },
+        perServing: { kcal: 0, p: 0, c: 0, f: 0, s: 0, fib: 0 },
         freezingScore: 1.0
       },
       {
@@ -18137,7 +18137,7 @@ ${includeHashtags ? '#ninjacreami #ninjacreamirecipe #proteinicecream #highprote
         min: 5,
         max: 40,
         serving: 15,
-        perServing: { kcal: 0, p: 0, c: 15, f: 0 },
+        perServing: { kcal: 0, p: 0, c: 0, f: 0, s: 0, fib: 0 },
         freezingScore: 0.5
       },
       {
@@ -18152,7 +18152,7 @@ ${includeHashtags ? '#ninjacreami #ninjacreamirecipe #proteinicecream #highprote
         min: 5,
         max: 50,
         serving: 20,
-        perServing: { kcal: 60, p: 0, c: 17, f: 0 },
+        perServing: { kcal: 60, p: 0, c: 17, f: 0, s: 17, fib: 0 },
         freezingScore: 0.8
       },
       {
@@ -18581,6 +18581,8 @@ ${includeHashtags ? '#ninjacreami #ninjacreamirecipe #proteinicecream #highprote
     let totalProtein = 0;
     let totalCarbs = 0;
     let totalFat = 0;
+    let totalSugar = 0;
+    let totalFiber = 0;
 
     let fatScore = 0;
     let stabilizerScore = 0;
@@ -18602,6 +18604,8 @@ ${includeHashtags ? '#ninjacreami #ninjacreamirecipe #proteinicecream #highprote
       totalProtein += p100.p * factor;
       totalCarbs += p100.c * factor;
       totalFat += p100.f * factor;
+      totalSugar += (p100.s !== undefined ? p100.s : (p100.c * 0.7)) * factor;
+      totalFiber += (p100.fib || 0) * factor;
 
       fatScore += (liquid.fatScore || 0);
       stabilizerScore += (liquid.stabilizerScore || 0);
@@ -18618,6 +18622,8 @@ ${includeHashtags ? '#ninjacreami #ninjacreamirecipe #proteinicecream #highprote
         totalProtein += pServ.p * factor;
         totalCarbs += pServ.c * factor;
         totalFat += pServ.f * factor;
+        totalSugar += (pServ.s || 0) * factor;
+        totalFiber += (pServ.fib !== undefined ? pServ.fib : (id.includes('cocoa') ? 4.5 : (id === 'pb_fit' ? 2 : 0))) * factor;
 
         caseinScore += (p.caseinScore || 0);
       }
@@ -18633,6 +18639,8 @@ ${includeHashtags ? '#ninjacreami #ninjacreamirecipe #proteinicecream #highprote
         totalProtein += pServ.p * factor;
         totalCarbs += pServ.c * factor;
         totalFat += pServ.f * factor;
+        totalSugar += (pServ.s !== undefined ? pServ.s : (['greek_yogurt', 'cottage_cheese'].includes(id) ? 2 : (id === 'cream_cheese' ? 1 : 0))) * factor;
+        totalFiber += (pServ.fib !== undefined ? pServ.fib : (id.includes('gum') ? 1 : 0)) * factor;
 
         stabilizerScore += (s.stabilizerScore || 0.6);
       }
@@ -18648,6 +18656,8 @@ ${includeHashtags ? '#ninjacreami #ninjacreamirecipe #proteinicecream #highprote
         totalProtein += pServ.p * factor;
         totalCarbs += pServ.c * factor;
         totalFat += pServ.f * factor;
+        totalSugar += (pServ.s || 0) * factor;
+        totalFiber += (pServ.fib || 0) * factor;
 
         freezingScore += (sw.freezingScore || 0.2);
       }
@@ -18663,6 +18673,8 @@ ${includeHashtags ? '#ninjacreami #ninjacreamirecipe #proteinicecream #highprote
         totalProtein += pServ.p * factor;
         totalCarbs += pServ.c * factor;
         totalFat += pServ.f * factor;
+        totalSugar += (m.perServing && m.perServing.s !== undefined ? m.perServing.s : (pServ.c * 0.55)) * factor;
+        totalFiber += (m.perServing && m.perServing.fib !== undefined ? m.perServing.fib : 0.5) * factor;
       }
     });
 
@@ -18716,6 +18728,8 @@ ${includeHashtags ? '#ninjacreami #ninjacreamirecipe #proteinicecream #highprote
       totalProtein: Math.round(totalProtein),
       totalCarbs: Math.round(totalCarbs),
       totalFat: Math.round(totalFat),
+      totalSugar: Math.round(totalSugar),
+      totalFiber: Math.round(totalFiber),
       creaminessScore,
       grade,
       tip,
@@ -18929,13 +18943,14 @@ ${includeHashtags ? '#ninjacreami #ninjacreamirecipe #proteinicecream #highprote
 
     const powderNames = Object.keys(bapState.selectedPowders).map(id => allPowders.find(p => p.id === id)?.name).filter(Boolean);
     const stabilizerNames = Object.keys(bapState.selectedStabilizers).map(id => allStabs.find(s => s.id === id)?.name).filter(Boolean);
+    const sweetenerNames = Object.keys(bapState.selectedSweeteners).map(id => allSweeteners.find(sw => sw.id === id)?.name).filter(Boolean);
     const mixinNames = Object.keys(bapState.selectedMixins).map(id => allMixins.find(m => m.id === id)?.name).filter(Boolean);
 
     const instructions = [];
     instructions.push(`Pour ${bapState.liquidQty}g ${liquidObj.name} into your ${isDeluxe ? 'Deluxe 24 oz' : 'Standard 16 oz'} Ninja Creami pint.`);
-    if (powderNames.length > 0 || stabilizerNames.length > 0) {
-      const dryItems = [...powderNames, ...stabilizerNames].join(', ');
-      instructions.push(`Add ${dryItems}. Blend with an immersion blender or milk frother for 30–45 seconds until completely smooth.`);
+    const baseAddItems = [...powderNames, ...stabilizerNames, ...sweetenerNames];
+    if (baseAddItems.length > 0) {
+      instructions.push(`Add ${baseAddItems.join(', ')}. Blend with an immersion blender or milk frother for 30–45 seconds until completely smooth.`);
     }
     instructions.push('Smooth top surface flat with a spatula, secure storage lid, and freeze on a level freezer shelf for 16+ hours.');
     instructions.push(`Lock pint into outer bowl and spin on the "${nutrition.recommendedSpin}" program.`);
@@ -18976,8 +18991,8 @@ ${includeHashtags ? '#ninjacreami #ninjacreamirecipe #proteinicecream #highprote
         protein: `${nutrition.totalProtein}g`,
         carbs: `${nutrition.totalCarbs}g`,
         fat: `${nutrition.totalFat}g`,
-        sugar: '0g',
-        fiber: '0g'
+        sugar: `${nutrition.totalSugar || 0}g`,
+        fiber: `${nutrition.totalFiber || 0}g`
       },
       spinSetting: nutrition.recommendedSpin,
       prepTime: '2 MIN',
@@ -19126,6 +19141,11 @@ ${includeHashtags ? '#ninjacreami #ninjacreamirecipe #proteinicecream #highprote
     }
   }
 
+  /** Determine whether a Step 4 custom ingredient belongs in the base (sweeteners/flavors/tea/spices) vs Mix-In cycle. */
+  function isBapBaseFlavorCategory(catKey) {
+    return ['sweeteners_binders', 'extracts_flavors', 'syrups_sauces', 'beverages_drinks', 'spices_seasonings'].includes(catKey);
+  }
+
   function handleBapCustomIngredientSubmit(step) {
     const nameInput = document.querySelector(`.bap-custom-input-name[data-step="${step}"]`);
     const qtyInput = document.querySelector(`.bap-custom-input-qty[data-step="${step}"]`);
@@ -19172,7 +19192,7 @@ ${includeHashtags ? '#ninjacreami #ninjacreamirecipe #proteinicecream #highprote
           }
         } else {
           // Cross-step BAP match
-          if (['sweeteners_binders', 'extracts_flavors', 'syrups_sauces'].includes(matched.category)) {
+          if (isBapBaseFlavorCategory(matched.category)) {
             bapState.selectedSweeteners[item.id] = parsedQty > 0 ? parsedQty : (isDeluxe ? item.defaultQty24 : item.defaultQty16);
           } else {
             bapState.selectedMixins[item.id] = parsedQty > 0 ? parsedQty : (isDeluxe ? item.defaultQty24 : item.defaultQty16);
@@ -19273,7 +19293,7 @@ ${includeHashtags ? '#ninjacreami #ninjacreamirecipe #proteinicecream #highprote
         bapState.selectedStabilizers[matched.id] = qty;
       } else if (step === 4) {
         const qty = parsedQty > 0 ? parsedQty : 20;
-        const isSweetenerType = ['sweeteners_binders', 'extracts_flavors', 'syrups_sauces'].includes(catKey);
+        const isSweetenerType = isBapBaseFlavorCategory(catKey);
         if (isSweetenerType) {
           let existingCard = bapState.customSweeteners.find(c => c.id === matched.id);
           if (!existingCard) {
@@ -19414,7 +19434,7 @@ ${includeHashtags ? '#ninjacreami #ninjacreamirecipe #proteinicecream #highprote
       bapState.selectedStabilizers[customId] = qty;
     } else if (step === 4) {
       const qty = parsedQty > 0 ? parsedQty : 20;
-      const isSweetenerType = ['sweeteners_binders', 'extracts_flavors', 'syrups_sauces'].includes(catKey);
+      const isSweetenerType = isBapBaseFlavorCategory(catKey);
       if (isSweetenerType) {
         const customItem = {
           id: customId,
