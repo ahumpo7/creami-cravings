@@ -2273,6 +2273,7 @@ class RecipeServer(http.server.SimpleHTTPRequestHandler):
                 '  <url>',
                 '    <loc>https://creamicravings.com/</loc>',
                 '    <changefreq>daily</changefreq>',
+                f'    <lastmod>{datetime.utcnow().strftime("%Y-%m-%d")}</lastmod>',
                 '    <priority>1.0</priority>',
                 '  </url>',
                 '  <url>',
@@ -2331,12 +2332,14 @@ class RecipeServer(http.server.SimpleHTTPRequestHandler):
                 '    <priority>0.3</priority>',
                 '  </url>'
             ]
+            today_str = datetime.utcnow().strftime('%Y-%m-%d')
             for r in RECIPES_MASTER:
                 rid = r.get('id')
                 if rid:
                     r_url = f"https://creamicravings.com/recipe/{urllib.parse.quote(rid)}"
                     xml_lines.append('  <url>')
                     xml_lines.append(f'    <loc>{r_url}</loc>')
+                    xml_lines.append(f'    <lastmod>{today_str}</lastmod>')
                     xml_lines.append('    <changefreq>weekly</changefreq>')
                     xml_lines.append('    <priority>0.8</priority>')
                     xml_lines.append('  </url>')
@@ -2353,6 +2356,7 @@ class RecipeServer(http.server.SimpleHTTPRequestHandler):
             robots_content = (
                 "User-agent: *\n"
                 "Allow: /\n"
+                "Disallow: /beta/\n"
                 "Disallow: /api/admin/\n"
                 "Disallow: /api/user/\n\n"
                 "Sitemap: https://creamicravings.com/sitemap.xml\n"
