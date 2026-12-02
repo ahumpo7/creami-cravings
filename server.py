@@ -523,6 +523,50 @@ def send_admin_notification(subject, text_body, html_body=None):
     thread.start()
 
 
+WATCHED_IPS = {
+    '99.61.66.73': 'Nick (Exercise4CheatMeals) - Austin, TX'
+}
+WATCHED_IP_LOCK = threading.Lock()
+WATCHED_IP_LAST_ALERT = {}
+WATCHED_IP_COOLDOWN_SECONDS = 600  # 10 minutes per IP+path so page refreshes/assets don't spam
+WATCHED_IP_IGNORED_EXTS = ('.css', '.js', '.png', '.jpg', '.jpeg', '.svg', '.ico', '.json', '.woff', '.woff2', '.map')
+WATCHED_IP_IGNORED_PREFIXES = ('/api/community/stats', '/api/community/ratings', '/api/user/data', '/api/config')
+
+def check_watched_ip_visit(ip, raw_path, user_agent='', method='GET'):
+    """Silently notify admin via email when a watched IP visits a meaningful page or action."""
+    if not ip or ip not in WATCHED_IPS:
+        return
+    clean_path = urllib.parse.unquote((raw_path or '/').split('?')[0])
+    lower_path = clean_path.lower()
+    if lower_path.endswith(WATCHED_IP_IGNORED_EXTS) or lower_path.startswith(WATCHED_IP_IGNORED_PREFIXES):
+        return
+
+    now_ts = time.time()
+    alert_key = f"{ip}:{clean_path}"
+    with WATCHED_IP_LOCK:
+        last_ts = WATCHED_IP_LAST_ALERT.get(alert_key, 0)
+        if now_ts - last_ts < WATCHED_IP_COOLDOWN_SECONDS:
+            return
+        WATCHED_IP_LAST_ALERT[alert_key] = now_ts
+
+    label = WATCHED_IPS[ip]
+    env_label = 'Beta Staging' if 'beta' in DIRECTORY.lower() else 'Live Production'
+    device = parse_client_device(user_agent) if 'parse_client_device' in globals() else (user_agent[:60] or 'Unknown')
+    utc_time = datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S UTC')
+    subject = f"Watched IP Visit ({env_label}): {label}"
+    body = (
+        f"Silent Watch Alert — Watched IP detected on {env_label}.\n\n"
+        f"Label: {label}\n"
+        f"IP Address: {ip}\n"
+        f"Environment: {env_label}\n"
+        f"Method / Path: {method} {raw_path}\n"
+        f"Device: {device}\n"
+        f"User-Agent: {user_agent}\n"
+        f"Timestamp: {utc_time}\n"
+    )
+    send_admin_notification(subject, body)
+
+
 # Load DBs
 users_db = load_json_file(USERS_DB_FILE, {})
 ratings_db = load_json_file(RATINGS_DB_FILE, {})
@@ -1563,6 +1607,8 @@ class RecipeServer(http.server.SimpleHTTPRequestHandler):
             self.send_error(404, "File not found")
             return
 
+        check_watched_ip_visit(self._get_client_ip(), self.path, self.headers.get('User-Agent', ''), 'GET')
+
         if self.path == '/api/config':
             self._send_json({
                 'status': 'ok',
@@ -2372,6 +2418,8 @@ class RecipeServer(http.server.SimpleHTTPRequestHandler):
             super().do_GET()
 
     def do_POST(self):
+        check_watched_ip_visit(self._get_client_ip(), self.path, self.headers.get('User-Agent', ''), 'POST')
+
         content_length = int(self.headers.get('Content-Length', 0))
         if content_length > 10 * 1024 * 1024:
             self.send_error(413, "Payload Too Large")
