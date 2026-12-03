@@ -7395,6 +7395,14 @@
   async function loadCreatorSubscribers(creatorId) {
     const listEl = document.getElementById('studioSubscribersList');
     const badgeEl = document.getElementById('studioSubscribersCountBadge');
+    creatorSubscribersQuery = '';
+    creatorSubscribersFilter = 'all';
+    const subSearchEl = document.getElementById('studioSubscribersSearchInput');
+    if (subSearchEl) subSearchEl.value = '';
+    const subPillsEl = document.getElementById('studioSubscribersFilterPills');
+    if (subPillsEl) {
+      subPillsEl.querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.subFilter === 'all'));
+    }
     const token = (realAdminUser && realAdminUser.token) || (currentUser && currentUser.token);
     if (!token) {
       if (listEl) listEl.innerHTML = '<div style="text-align:center;padding:20px;color:#94a3b8;">Sign in to view users with access.</div>';
