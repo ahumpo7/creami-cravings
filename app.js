@@ -7448,6 +7448,95 @@
     resetCreatorPortalScroll();
   }
 
+  let creatorSubscribersState = [];
+  let creatorSubscribersQuery = '';
+  let creatorSubscribersFilter = 'all';
+
+  async function loadCreatorSubscribers(creatorId) {
+    const listEl = document.getElementById('studioSubscribersList');
+    const badgeEl = document.getElementById('studioSubscribersCountBadge');
+    const token = (realAdminUser && realAdminUser.token) || (currentUser && currentUser.token);
+    if (!token) {
+      if (listEl) listEl.innerHTML = '<div style="text-align:center;padding:20px;color:#94a3b8;">Sign in to view users with access.</div>';
+      return;
+    }
+
+    try {
+      const resp = await fetch(`/api/creator/subscribers?creatorId=${encodeURIComponent(creatorId || '')}`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      const data = await resp.json();
+      if (!resp.ok || data.status !== 'ok') {
+        if (listEl) listEl.innerHTML = `<div style="text-align:center;padding:20px;color:#f87171;">${escapeHtml(data.error || 'Could not load subscriber list.')}</div>`;
+        return;
+      }
+      creatorSubscribersState = Array.isArray(data.subscribers) ? data.subscribers : [];
+      if (badgeEl) {
+        const total = creatorSubscribersState.length;
+        badgeEl.textContent = `${total} ${total === 1 ? 'User' : 'Users'}`;
+      }
+      renderCreatorSubscribersList();
+    } catch (e) {
+      if (listEl) listEl.innerHTML = '<div style="text-align:center;padding:20px;color:#f87171;">Network error loading users with access.</div>';
+    }
+  }
+
+  function renderCreatorSubscribersList() {
+    const listEl = document.getElementById('studioSubscribersList');
+    if (!listEl) return;
+
+    const q = (creatorSubscribersQuery || '').toLowerCase().trim();
+    const filterVal = creatorSubscribersFilter || 'all';
+
+    const filtered = creatorSubscribersState.filter(item => {
+      if (filterVal !== 'all') {
+        if (filterVal === 'VIP Circle' && !String(item.accessType || '').startsWith('VIP Circle')) return false;
+        else if (filterVal !== 'VIP Circle' && item.accessType !== filterVal) return false;
+      }
+      if (q) {
+        const matchName = (item.name || '').toLowerCase().includes(q);
+        const matchEmail = (item.email || '').toLowerCase().includes(q);
+        const matchType = (item.accessType || '').toLowerCase().includes(q);
+        const matchPacks = (item.matchedPacks || []).some(p => p.toLowerCase().includes(q));
+        if (!matchName && !matchEmail && !matchType && !matchPacks) return false;
+      }
+      return true;
+    });
+
+    if (filtered.length === 0) {
+      listEl.innerHTML = '<div style="text-align:center;padding:24px;color:#94a3b8;font-size:0.85rem;">No users found matching your filter.</div>';
+      return;
+    }
+
+    const badgeColors = {
+      'Book Purchaser': 'background: rgba(16, 185, 129, 0.16); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.35);',
+      'VIP Circle': 'background: rgba(245, 158, 11, 0.16); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.35);',
+      'VIP Circle (Pending Signup)': 'background: rgba(245, 158, 11, 0.12); color: #fcd34d; border: 1px dashed rgba(245, 158, 11, 0.35);',
+      'All-Access': 'background: rgba(139, 92, 246, 0.16); color: #c4b5fd; border: 1px solid rgba(139, 92, 246, 0.35);',
+      'Creator': 'background: rgba(236, 72, 153, 0.16); color: #f472b6; border: 1px solid rgba(236, 72, 153, 0.35);',
+      'Admin': 'background: rgba(56, 189, 248, 0.16); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.35);'
+    };
+
+    listEl.innerHTML = filtered.map(u => {
+      const styleStr = badgeColors[u.accessType] || 'background: rgba(255,255,255,0.08); color: #cbd5e1;';
+      const packsText = (u.matchedPacks || []).join(', ');
+      const activeStr = u.lastActive ? u.lastActive.slice(0, 10) : (u.createdAt ? u.createdAt.slice(0, 10) : 'Pending');
+      return `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:rgba(15,23,42,0.65);border:1px solid rgba(255,255,255,0.08);border-radius:10px;padding:10px 14px;">
+          <div style="min-width:180px;flex:1;">
+            <div style="font-weight:700;color:#f8fafc;font-size:0.88rem;">${escapeHtml(u.name || 'User')}</div>
+            <div style="color:#94a3b8;font-size:0.78rem;">${escapeHtml(u.email || '')}</div>
+            ${packsText ? `<div style="color:#cbd5e1;font-size:0.74rem;margin-top:3px;">📚 ${escapeHtml(packsText)}</div>` : ''}
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span style="font-size:0.74rem;font-weight:700;padding:3px 9px;border-radius:999px;${styleStr}">${escapeHtml(u.accessType)}</span>
+            <span style="font-size:0.72rem;color:#64748b;">Active: ${escapeHtml(activeStr)}</span>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
   function resetCreatorPortalScroll() {
     const bodyEl = document.querySelector('#creatorPortalModalOverlay .creator-portal-body');
     if (bodyEl) bodyEl.scrollTop = 0;
@@ -7541,6 +7630,7 @@
 
     // 2b. Live Telemetry Analytics & Pantry Demand Radar
     loadCreatorStudioAnalytics(creatorId);
+    loadCreatorSubscribers(creatorId);
 
     // 3. Digital Collections List
     const collectionsList = document.getElementById('studioCollectionsList');
@@ -22977,6 +23067,36 @@ ${includeHashtags ? '#ninjacreami #ninjacreamirecipe #proteinicecream #highprote
     document.querySelectorAll('.creator-studio-tab-btn[data-creator-tab]').forEach(btn => {
       btn.addEventListener('click', () => switchCreatorStudioTab(btn.dataset.creatorTab));
     });
+
+    // Wire Creator Subscribers search, filter pills & refresh
+    const subSearchInput = document.getElementById('studioSubscribersSearchInput');
+    if (subSearchInput) {
+      subSearchInput.addEventListener('input', (e) => {
+        creatorSubscribersQuery = e.target.value || '';
+        renderCreatorSubscribersList();
+      });
+    }
+    const subFilterPills = document.getElementById('studioSubscribersFilterPills');
+    if (subFilterPills) {
+      subFilterPills.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-sub-filter]');
+        if (!btn) return;
+        subFilterPills.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        creatorSubscribersFilter = btn.dataset.subFilter || 'all';
+        renderCreatorSubscribersList();
+      });
+    }
+    const btnRefreshSubs = document.getElementById('btnStudioRefreshSubscribers');
+    if (btnRefreshSubs) {
+      btnRefreshSubs.addEventListener('click', () => {
+        const isMimicCreator = (realAdminUser && currentMimicRole === 'creator');
+        const cid = (isMimicCreator && currentMimicCreatorId)
+          ? currentMimicCreatorId
+          : (currentUser && currentUser.creatorId ? currentUser.creatorId : 'fitness_product_finder');
+        loadCreatorSubscribers(cid);
+      });
+    }
 
     // Wire collapsible View-As Role Switcher in Admin Portal
     const btnToggleAdminMimicBar = document.getElementById('btnToggleAdminMimicBar');
