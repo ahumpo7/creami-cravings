@@ -11890,7 +11890,7 @@ body.modal-open .cookie-consent-banner {
   top: 0;
   left: 0;
   right: 0;
-  z-index: 10001;
+  z-index: 9990;
   background: linear-gradient(90deg, #92400e 0%, #b45309 30%, #d97706 70%, #92400e 100%);
   color: #fff;
   padding: 8px 16px;
@@ -16061,7 +16061,7 @@ html.is-beta-env .beta-ribbon-bar {
 .creator-portal-modal-content {
   max-width: 860px;
   width: 95%;
-  max-height: 92vh;
+  max-height: 90dvh;
   display: flex;
   flex-direction: column;
   background: #0f172a;
@@ -16072,13 +16072,26 @@ html.is-beta-env .beta-ribbon-bar {
   overflow: hidden;
 }
 
+.creator-portal-modal-content .modal-header-compact,
+.creator-portal-footer {
+  flex-shrink: 0;
+}
+
 .creator-portal-body {
   padding: 20px 24px;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 18px;
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
-  max-height: calc(92vh - 160px);
+  overscroll-behavior: contain;
+}
+
+.creator-studio-hero-card,
+.creator-studio-tab-bar,
+.creator-studio-tab-panel {
+  flex-shrink: 0;
 }
 
 .creator-studio-hero-card {
