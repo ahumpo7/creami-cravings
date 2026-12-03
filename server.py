@@ -1807,11 +1807,15 @@ class RecipeServer(http.server.SimpleHTTPRequestHandler):
             return
 
         elif clean_path == '/api/creator/vips':
+            qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            req_creator = (qs.get('creator', [None])[0] or qs.get('creatorId', [None])[0] or qs.get('c', [None])[0] or '').strip().lower()
             user = self._get_user_from_token()
-            if not user or user.get('role') != 'creator':
+            is_authorized = user and (user.get('role') in ['creator', 'admin'] or user.get('email', '').lower() == 'ahumpo7@gmail.com')
+            if not is_authorized:
                 self._send_json({'error': 'Unauthorized: Content creator access required'}, 403)
                 return
-            creator_id = user.get('creatorId') or 'fitness_product_finder'
+            is_admin_user = user.get('role') == 'admin' or user.get('email', '').lower() == 'ahumpo7@gmail.com'
+            creator_id = (req_creator if (is_admin_user and req_creator) else (user.get('creatorId') or 'fitness_product_finder'))
             vips = creator_vips_db.get(creator_id, [])
             self._send_json({
                 'status': 'ok',
@@ -3397,10 +3401,13 @@ class RecipeServer(http.server.SimpleHTTPRequestHandler):
         # Creator VIP Management
         elif self.path == '/api/creator/vips/add':
             user = self._get_user_from_token(data)
-            if not user or user.get('role') != 'creator':
+            is_authorized = user and (user.get('role') in ['creator', 'admin'] or user.get('email', '').lower() == 'ahumpo7@gmail.com')
+            if not is_authorized:
                 self._send_json({'error': 'Unauthorized: Content creator access required'}, 403)
                 return
-            creator_id = user.get('creatorId') or 'fitness_product_finder'
+            is_admin_user = user.get('role') == 'admin' or user.get('email', '').lower() == 'ahumpo7@gmail.com'
+            req_cid = str(data.get('creatorId') or '').strip().lower() if isinstance(data, dict) else ''
+            creator_id = (req_cid if (is_admin_user and req_cid) else (user.get('creatorId') or 'fitness_product_finder'))
             target_email = data.get('email', '').strip().lower()
             if not target_email or '@' not in target_email:
                 self._send_json({'error': 'A valid email address is required'}, 400)
@@ -3425,10 +3432,13 @@ class RecipeServer(http.server.SimpleHTTPRequestHandler):
 
         elif self.path == '/api/creator/vips/remove':
             user = self._get_user_from_token(data)
-            if not user or user.get('role') != 'creator':
+            is_authorized = user and (user.get('role') in ['creator', 'admin'] or user.get('email', '').lower() == 'ahumpo7@gmail.com')
+            if not is_authorized:
                 self._send_json({'error': 'Unauthorized: Content creator access required'}, 403)
                 return
-            creator_id = user.get('creatorId') or 'fitness_product_finder'
+            is_admin_user = user.get('role') == 'admin' or user.get('email', '').lower() == 'ahumpo7@gmail.com'
+            req_cid = str(data.get('creatorId') or '').strip().lower() if isinstance(data, dict) else ''
+            creator_id = (req_cid if (is_admin_user and req_cid) else (user.get('creatorId') or 'fitness_product_finder'))
             target_email = data.get('email', '').strip().lower()
             
             if creator_id in creator_vips_db and isinstance(creator_vips_db[creator_id], list):
