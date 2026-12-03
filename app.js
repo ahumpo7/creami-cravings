@@ -6050,7 +6050,7 @@
   }
 
   // Creator Affiliate & Storefront Click Tracking
-  async function trackCreatorClick(creatorId, eventType) {
+  async function trackCreatorClick(creatorId, eventType, targetUrl = '', isWindowOpen = false) {
     if (!creatorId) return;
     try {
       fetch('/api/creator/track-click', {
@@ -6059,6 +6059,29 @@
         body: JSON.stringify({ creatorId, eventType })
       }).catch(() => {});
     } catch (e) {}
+
+    if (typeof window.gtag === 'function') {
+      try {
+        let linkDomain = '';
+        if (targetUrl) {
+          try { linkDomain = new URL(targetUrl).hostname; } catch (e) {}
+        }
+        window.gtag('event', 'outbound_creator_click', {
+          creator_id: creatorId,
+          click_type: eventType,
+          link_url: targetUrl || undefined,
+          link_domain: linkDomain || undefined
+        });
+        if (isWindowOpen && targetUrl) {
+          window.gtag('event', 'click', {
+            outbound: true,
+            link_url: targetUrl,
+            link_domain: linkDomain || undefined,
+            creator_id: creatorId
+          });
+        }
+      } catch (e) {}
+    }
   }
 
   function filterRecipesByCreatorAndPantry(creatorId) {
@@ -6165,7 +6188,7 @@
         if (!storeBtn._clickTracked) {
           storeBtn._clickTracked = true;
           storeBtn.addEventListener('click', () => {
-            trackCreatorClick(activeStoreCreatorId || creator.id, 'storefrontClicks');
+            trackCreatorClick(activeStoreCreatorId || creator.id, 'storefrontClicks', storeBtn.href);
           });
         }
       }
@@ -6394,7 +6417,7 @@
 
     perksGrid.querySelectorAll('.btn-perk-shop').forEach(link => {
       link.addEventListener('click', () => {
-        trackCreatorClick(creator.id, 'perkClicks');
+        trackCreatorClick(creator.id, 'perkClicks', link.href || '');
       });
     });
   }
@@ -6549,7 +6572,7 @@
     showToast(`🛒 Opening ${bookTitle} on ${storeLabel}...`);
 
     const creatorId = book ? book.creatorId : 'fitness_product_finder';
-    trackCreatorClick(creatorId, 'storefrontClicks');
+    trackCreatorClick(creatorId, 'storefrontClicks', url, true);
 
     if (currentUser) {
       try {
