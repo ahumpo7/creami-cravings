@@ -6056,7 +6056,7 @@
       fetch('/api/creator/track-click', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ creatorId, eventType })
+        body: JSON.stringify({ creatorId, eventType, targetUrl: targetUrl || '' })
       }).catch(() => {});
     } catch (e) {}
 
@@ -20427,9 +20427,24 @@ ${includeHashtags ? '#ninjacreami #ninjacreamirecipe #proteinicecream #highprote
     const container = document.getElementById('adminAnalyticsContent');
     if (!container || !adminAnalyticsState) return;
 
-    const { summary, topGeos, devices, topPantry, topFavorites } = adminAnalyticsState;
+    const { summary, topGeos, devices, topPantry, topFavorites, creatorClicks, outboundDomains, affiliateClicks } = adminAnalyticsState;
     const maxPantryCount = topPantry.length > 0 ? topPantry[0].count : 1;
     const maxFavCount = topFavorites.length > 0 ? topFavorites[0].count : 1;
+
+    const creatorLabels = {
+      fitness_product_finder: { name: 'Eli (Fitness Product Finder)', site: 'fitnessproductfinder.com' },
+      exercise4cheatmeals: { name: 'Nick (Exercise4CheatMeals)', site: 'exercise4cheatmeals.com' },
+      shandi_lynn_martin: { name: 'Shandi Lynn Martin', site: 'shandilynnmartin.com' },
+      test_content: { name: 'TestContent', site: 'creamicravings.com/@testcontent' }
+    };
+    const creatorClickEntries = Object.entries(creatorClicks || {}).sort((a, b) => {
+      const sumA = (a[1].storefrontClicks || 0) + (a[1].perkClicks || 0) + (a[1].linkInBioViews || 0);
+      const sumB = (b[1].storefrontClicks || 0) + (b[1].perkClicks || 0) + (b[1].linkInBioViews || 0);
+      return sumB - sumA;
+    });
+    const affTotal = (affiliateClicks && affiliateClicks.total) || 0;
+    const affItems = Object.entries((affiliateClicks && affiliateClicks.by_item) || {}).sort((a, b) => b[1] - a[1]).slice(0, 6);
+    const domainEntries = Object.entries(outboundDomains || {}).sort((a, b) => b[1] - a[1]);
 
     container.innerHTML = `
       <div class="admin-analytics-container">
@@ -20537,6 +20552,65 @@ ${includeHashtags ? '#ninjacreami #ninjacreamirecipe #proteinicecream #highprote
                   </div>
                 `;
               }).join('') : '<div style="color: var(--text-dim); padding: 12px; text-align: center;">No favorites saved yet</div>'}
+            </div>
+          </div>
+        </div>
+
+        <!-- Outbound Traffic & Websites Sent To -->
+        <div class="admin-analytics-grid-two" style="margin-top: 16px;">
+          <div class="admin-analytics-block">
+            <div class="admin-analytics-block-header">
+              <span class="admin-analytics-block-title">🌐 Websites &amp; Creator Books Sent To</span>
+              <span style="font-size: 0.74rem; color: var(--text-dim);">Real-Time Server Telemetry</span>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 8px;">
+              ${creatorClickEntries.length > 0 ? creatorClickEntries.map(([cid, stats]) => {
+                const info = creatorLabels[cid] || { name: cid, site: cid };
+                const bookClicks = stats.storefrontClicks || 0;
+                const sponsorClicks = stats.perkClicks || 0;
+                const bioViews = stats.linkInBioViews || 0;
+                return `
+                  <div style="background: rgba(15,23,42,0.55); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 10px 12px;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                      <div>
+                        <div style="font-weight:700;color:#f8fafc;font-size:0.86rem;">${escapeHtml(info.name)}</div>
+                        <div style="font-size:0.75rem;color:#38bdf8;">↗ ${escapeHtml(info.site)}</div>
+                      </div>
+                      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                        <span class="admin-analytics-badge-count" style="background:rgba(16,185,129,0.16);color:#34d399;">🛒 ${bookClicks} book/store</span>
+                        <span class="admin-analytics-badge-count" style="background:rgba(245,158,11,0.16);color:#fbbf24;">🔗 ${sponsorClicks} sponsor</span>
+                        <span class="admin-analytics-badge-count" style="background:rgba(139,92,246,0.16);color:#c4b5fd;">👁️ ${bioViews} views</span>
+                      </div>
+                    </div>
+                  </div>
+                `;
+              }).join('') : '<div style="color: var(--text-dim); padding: 12px; text-align: center;">No creator referrals recorded yet</div>'}
+              ${domainEntries.length > 0 ? `
+                <div style="margin-top:6px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.08);">
+                  <div style="font-size:0.74rem;color:var(--text-dim);margin-bottom:6px;">Tracked Outbound Domains (Since Enablement):</div>
+                  ${domainEntries.map(([dom, cnt]) => `
+                    <div class="admin-analytics-row-item">
+                      <span style="font-weight:600;color:#f8fafc;">${escapeHtml(dom)}</span>
+                      <span class="admin-analytics-badge-count">${cnt} click${cnt === 1 ? '' : 's'}</span>
+                    </div>
+                  `).join('')}
+                </div>
+              ` : ''}
+            </div>
+          </div>
+
+          <div class="admin-analytics-block">
+            <div class="admin-analytics-block-header">
+              <span class="admin-analytics-block-title">🛍️ Amazon Gear &amp; Ingredient Clicks</span>
+              <span class="admin-analytics-badge-count" style="background: rgba(245, 158, 11, 0.18); color: #fbbf24;">${affTotal} total</span>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 6px;">
+              ${affItems.length > 0 ? affItems.map(([item, cnt]) => `
+                <div class="admin-analytics-row-item">
+                  <span style="font-weight: 600; color: #f8fafc; min-width: 140px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(item)}</span>
+                  <span class="admin-analytics-badge-count" style="background: rgba(245, 158, 11, 0.15); color: #fbbf24;">${cnt}</span>
+                </div>
+              `).join('') : '<div style="color: var(--text-dim); padding: 12px; text-align: center;">No Amazon clicks recorded yet</div>'}
             </div>
           </div>
         </div>

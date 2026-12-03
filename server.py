@@ -2015,6 +2015,8 @@ class RecipeServer(http.server.SimpleHTTPRequestHandler):
                 'devices': devices,
                 'topPantry': top_pantry,
                 'topFavorites': top_favs,
+                'creatorClicks': stats_db.get('creator_clicks', {}),
+                'outboundDomains': stats_db.get('outbound_domains', {}),
                 'affiliateClicks': stats_db.get('affiliate_clicks', {'total': 0, 'by_item': {}, 'by_placement': {}})
             })
             return
@@ -3773,6 +3775,18 @@ class RecipeServer(http.server.SimpleHTTPRequestHandler):
                 }
 
             stats_db['creator_clicks'][creator_id][event_type] = stats_db['creator_clicks'][creator_id].get(event_type, 0) + 1
+
+            target_url = str(data.get('targetUrl') or '').strip() if isinstance(data, dict) else ''
+            if target_url and event_type in ('storefrontClicks', 'perkClicks'):
+                try:
+                    dom = urllib.parse.urlparse(target_url).netloc.lower().replace('www.', '')
+                    if dom:
+                        if 'outbound_domains' not in stats_db or not isinstance(stats_db['outbound_domains'], dict):
+                            stats_db['outbound_domains'] = {}
+                        stats_db['outbound_domains'][dom] = stats_db['outbound_domains'].get(dom, 0) + 1
+                except Exception:
+                    pass
+
             save_json_file(STATS_DB_FILE, stats_db)
             self._send_json({
                 'status': 'ok',
