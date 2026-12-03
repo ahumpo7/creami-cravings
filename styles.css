@@ -182,8 +182,9 @@ body::before {
   align-items: center !important;
   margin-bottom: 20px !important;
   gap: 6px !important;
+  row-gap: 8px !important;
   width: 100% !important;
-  flex-wrap: nowrap !important;
+  flex-wrap: wrap !important;
 }
 
 .header-top-row {
@@ -16642,6 +16643,7 @@ body.modal-open .btn-back-to-top {
 }
 
 .btn-badges-header {
+  display: none !important;
   border-color: rgba(245, 158, 11, 0.35) !important;
   color: #fbbf24 !important;
 }
