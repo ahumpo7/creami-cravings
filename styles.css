@@ -474,9 +474,15 @@ body::before {
 /* Stats Bar */
 .stats-bar {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
   margin-top: 24px;
+}
+
+@media (min-width: 1480px) {
+  .stats-bar {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
 }
 
 .stat-card {
