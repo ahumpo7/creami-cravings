@@ -1753,6 +1753,126 @@ class RecipeServer(http.server.SimpleHTTPRequestHandler):
             })
             return
 
+        elif clean_path == '/api/creator/subscribers':
+            qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            req_creator = (qs.get('creator', [None])[0] or qs.get('creatorId', [None])[0] or qs.get('c', [None])[0] or '').strip().lower()
+            user = self._get_user_from_token()
+            is_authorized = user and (user.get('role') in ['creator', 'admin'] or user.get('email', '').lower() == 'ahumpo7@gmail.com')
+            if not is_authorized:
+                self._send_json({'error': 'Unauthorized: Content creator access required'}, 403)
+                return
+
+            # Creators can only inspect their own subscribers; admins can inspect any creator (for View-As)
+            is_admin_user = user.get('role') == 'admin' or user.get('email', '').lower() == 'ahumpo7@gmail.com'
+            raw_cid = (req_creator.replace('@', '') if (is_admin_user and req_creator) else (user.get('creatorId') or 'fitness_product_finder')).lower()
+            alias_map = {
+                'eli': 'fitness_product_finder',
+                'fitnessproductfinder': 'fitness_product_finder',
+                'fitness_product_finder': 'fitness_product_finder',
+                'testcontent': 'test_content',
+                'test_content': 'test_content',
+                'nick': 'exercise4cheatmeals',
+                'exercise4cheatmeals': 'exercise4cheatmeals',
+                'shandi': 'shandi_lynn_martin',
+                'shandi.lynn.martin': 'shandi_lynn_martin',
+                'shandilynnmartin': 'shandi_lynn_martin',
+                'shandi_lynn_martin': 'shandi_lynn_martin',
+            }
+            creator_id = alias_map.get(raw_cid, raw_cid)
+
+            creator_pack_map = {
+                'fitness_product_finder': ['Base Flavors', 'Fan Favorites', 'No Protein', 'Keto', 'Lactose Free'],
+                'test_content': ['TestContent Sampler', 'Volume Pints', 'Test Kitchen'],
+                'exercise4cheatmeals': ['Scoopology', 'Nick All-Access', 'Donald All-Access'],
+                'shandi_lynn_martin': ['The Creami Cookbook', 'Creami Cookbook Vol 1', 'Shandi All-Access']
+            }
+            target_packs = set(creator_pack_map.get(creator_id, []))
+            for r in RECIPES_MASTER:
+                if r.get('creatorId') == creator_id:
+                    for c_name in ([r.get('category')] + (r.get('categories') or [])):
+                        if c_name and c_name not in ('Custom', 'Community Legends'):
+                            target_packs.add(c_name)
+
+            vip_emails = {
+                str(v.get('email') if isinstance(v, dict) else v).strip().lower()
+                for v in (creator_vips_db.get(creator_id, []) or [])
+                if v
+            }
+
+            subscribers = []
+            seen_emails = set()
+            counts = {'total': 0, 'purchasers': 0, 'vips': 0, 'allAccess': 0, 'admins': 0}
+
+            for u in users_db.values():
+                email = (u.get('email') or '').strip()
+                email_low = email.lower()
+                if not email_low:
+                    continue
+                subs = u.get('subscriptions') if isinstance(u.get('subscriptions'), list) else []
+                role = (u.get('role') or 'user').lower()
+
+                matched_packs = [p for p in subs if p in target_packs]
+                is_vip_circle = email_low in vip_emails
+                is_all_access = ('All-Access' in subs) or (role == 'vip')
+                is_admin_acct = (role == 'admin')
+                is_owner = (u.get('creatorId') == creator_id)
+
+                if not (matched_packs or is_vip_circle or is_all_access or is_admin_acct or is_owner):
+                    continue
+
+                if is_owner:
+                    access_type = 'Creator'
+                elif is_vip_circle:
+                    access_type = 'VIP Circle'
+                    counts['vips'] += 1
+                elif matched_packs:
+                    access_type = 'Book Purchaser'
+                    counts['purchasers'] += 1
+                elif is_all_access:
+                    access_type = 'All-Access'
+                    counts['allAccess'] += 1
+                else:
+                    access_type = 'Admin'
+                    counts['admins'] += 1
+
+                seen_emails.add(email_low)
+                subscribers.append({
+                    'name': u.get('name') or u.get('username') or email.split('@')[0],
+                    'email': email,
+                    'role': role,
+                    'accessType': access_type,
+                    'matchedPacks': matched_packs if matched_packs else (['All Books'] if (is_all_access or is_vip_circle or is_admin_acct or is_owner) else []),
+                    'createdAt': u.get('created_at') or '',
+                    'lastActive': u.get('last_active') or '',
+                    'device': u.get('last_device') or u.get('signup_device') or ''
+                })
+
+            # Include VIPs who haven't created a user account yet
+            for v_email in vip_emails:
+                if v_email and v_email not in seen_emails:
+                    counts['vips'] += 1
+                    subscribers.append({
+                        'name': v_email.split('@')[0],
+                        'email': v_email,
+                        'role': 'vip',
+                        'accessType': 'VIP Circle (Pending Signup)',
+                        'matchedPacks': ['All Books'],
+                        'createdAt': '',
+                        'lastActive': '',
+                        'device': ''
+                    })
+
+            counts['total'] = len(subscribers)
+            subscribers.sort(key=lambda x: x.get('lastActive') or x.get('createdAt') or '', reverse=True)
+
+            self._send_json({
+                'status': 'ok',
+                'creatorId': creator_id,
+                'counts': counts,
+                'subscribers': subscribers
+            })
+            return
+
         elif clean_path in ('/api/creator/profile', '/api/creator/perks'):
             qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
             req_creator = (qs.get('creator', [None])[0] or qs.get('creatorId', [None])[0] or qs.get('c', [None])[0] or '').strip().lower()

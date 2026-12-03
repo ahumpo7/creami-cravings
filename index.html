@@ -2659,7 +2659,7 @@
             <span>🎁 Brand, Socials &amp; Codes</span>
           </button>
           <button type="button" class="creator-studio-tab-btn" id="tabBtnCreatorVips" data-creator-tab="vips" role="tab" aria-selected="false">
-            <span>⭐ VIP Members</span>
+            <span>👥 Subscribers &amp; VIPs</span>
           </button>
         </div>
 
@@ -2930,8 +2930,36 @@
           </div>
         </div>
 
-        <!-- TAB 4: VIP MEMBERS -->
+        <!-- TAB 4: SUBSCRIBERS & VIP MEMBERS -->
         <div id="creatorPanelVips" class="creator-studio-tab-panel" style="display: none;">
+          <!-- Users With Access to Creator's Recipes -->
+          <div class="creator-studio-section" id="studioSubscribersSection" style="margin-bottom: 18px;">
+            <div class="creator-studio-section-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+              <div>
+                <h3 class="creator-studio-section-title" style="margin: 0;">👥 Users With Access to Your Recipes</h3>
+                <p style="font-size: 0.8rem; color: #94a3b8; margin: 3px 0 0 0;">See every member who has unlocked your cookbooks, VIP circle, or All-Access recipes.</p>
+              </div>
+              <div style="display: flex; gap: 8px; align-items: center;">
+                <span class="creator-studio-badge" id="studioSubscribersCountBadge">0 Users</span>
+                <button type="button" class="btn-secondary btn-sm" id="btnStudioRefreshSubscribers" title="Refresh subscriber list">🔄 Refresh</button>
+              </div>
+            </div>
+
+            <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 12px; margin-bottom: 12px;">
+              <input type="text" id="studioSubscribersSearchInput" placeholder="🔍 Search name, email, or book..." style="flex: 1; min-width: 200px; background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 8px; padding: 7px 12px; color: #fff; font-size: 0.83rem;">
+              <div class="admin-filter-pills" id="studioSubscribersFilterPills">
+                <button type="button" class="btn-time-preset active" data-sub-filter="all">All</button>
+                <button type="button" class="btn-time-preset" data-sub-filter="Book Purchaser">📚 Purchasers</button>
+                <button type="button" class="btn-time-preset" data-sub-filter="VIP Circle">⭐ VIPs</button>
+                <button type="button" class="btn-time-preset" data-sub-filter="All-Access">✨ All-Access</button>
+              </div>
+            </div>
+
+            <div id="studioSubscribersList" style="display: flex; flex-direction: column; gap: 8px; max-height: 340px; overflow-y: auto; padding-right: 4px;">
+              <div style="text-align: center; padding: 24px; color: #94a3b8; font-size: 0.85rem;">Loading users with access...</div>
+            </div>
+          </div>
+
           <!-- Creator VIP Member Circle Management -->
           <div class="creator-studio-section" id="studioVipSection">
             <div class="creator-studio-section-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
