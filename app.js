@@ -8504,8 +8504,9 @@ ${includeHashtags ? '#ninjacreami #ninjacreamirecipe #proteinicecream #highprote
 
     try {
       const headers = {};
-      if (currentUser && currentUser.token) headers['Authorization'] = `Bearer ${currentUser.token}`;
-      const res = await fetch('/api/creator/vips', { headers });
+      const authToken = (realAdminUser && realAdminUser.token) || (currentUser && currentUser.token);
+      if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+      const res = await fetch(`/api/creator/vips?creatorId=${encodeURIComponent(creatorId || '')}`, { headers });
       if (!res.ok) {
         listEl.innerHTML = `<div style="color: #ef4444; font-size: 0.85rem; padding: 10px;">Failed to load VIP members (${res.status})</div>`;
         return;
@@ -8583,11 +8584,14 @@ ${includeHashtags ? '#ninjacreami #ninjacreamirecipe #proteinicecream #highprote
 
     try {
       const headers = { 'Content-Type': 'application/json' };
-      if (currentUser && currentUser.token) headers['Authorization'] = `Bearer ${currentUser.token}`;
+      const authToken = (realAdminUser && realAdminUser.token) || (currentUser && currentUser.token);
+      if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+      const isMimicCreator = (realAdminUser && currentMimicRole === 'creator');
+      const creatorId = (isMimicCreator && currentMimicCreatorId) ? currentMimicCreatorId : ((currentUser && currentUser.creatorId) ? currentUser.creatorId : 'fitness_product_finder');
       const res = await fetch('/api/creator/vips/add', {
         method: 'POST',
         headers,
-        body: JSON.stringify({ email, token: currentUser ? currentUser.token : '' })
+        body: JSON.stringify({ email, creatorId, token: authToken || '' })
       });
       const data = await res.json();
       if (!res.ok || data.error) {
@@ -8597,8 +8601,8 @@ ${includeHashtags ? '#ninjacreami #ninjacreamirecipe #proteinicecream #highprote
 
       showToast(`⭐ ${data.message || 'VIP access granted!'}`);
       emailInput.value = '';
-      const creatorId = (currentUser && currentUser.creatorId) ? currentUser.creatorId : 'fitness_product_finder';
       loadAndRenderCreatorVips(creatorId);
+      loadCreatorSubscribers(creatorId);
     } catch (err) {
       console.error('[CREATOR VIPS] Add VIP error:', err);
       showToast(`❌ Error: ${err.message}`);
@@ -8616,11 +8620,14 @@ ${includeHashtags ? '#ninjacreami #ninjacreamirecipe #proteinicecream #highprote
 
     try {
       const headers = { 'Content-Type': 'application/json' };
-      if (currentUser && currentUser.token) headers['Authorization'] = `Bearer ${currentUser.token}`;
+      const authToken = (realAdminUser && realAdminUser.token) || (currentUser && currentUser.token);
+      if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+      const isMimicCreator = (realAdminUser && currentMimicRole === 'creator');
+      const creatorId = (isMimicCreator && currentMimicCreatorId) ? currentMimicCreatorId : ((currentUser && currentUser.creatorId) ? currentUser.creatorId : 'fitness_product_finder');
       const res = await fetch('/api/creator/vips/remove', {
         method: 'POST',
         headers,
-        body: JSON.stringify({ email, token: currentUser ? currentUser.token : '' })
+        body: JSON.stringify({ email, creatorId, token: authToken || '' })
       });
       const data = await res.json();
       if (!res.ok || data.error) {
@@ -8628,8 +8635,8 @@ ${includeHashtags ? '#ninjacreami #ninjacreamirecipe #proteinicecream #highprote
         return;
       }
       showToast(`Removed VIP access for ${email}`);
-      const creatorId = (currentUser && currentUser.creatorId) ? currentUser.creatorId : 'fitness_product_finder';
       loadAndRenderCreatorVips(creatorId);
+      loadCreatorSubscribers(creatorId);
     } catch (err) {
       console.error('[CREATOR VIPS] Remove VIP error:', err);
       showToast(`❌ Error: ${err.message}`);

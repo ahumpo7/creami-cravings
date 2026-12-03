@@ -16078,7 +16078,12 @@ html.is-beta-env .beta-ribbon-bar {
   overflow: hidden;
 }
 
-.creator-portal-modal-content .modal-header-compact,
+.creator-portal-modal-content .modal-header-compact {
+  flex-shrink: 0;
+  padding: 18px 24px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
 .creator-portal-footer {
   flex-shrink: 0;
 }
