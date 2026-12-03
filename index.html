@@ -2728,6 +2728,26 @@
               <div class="analytic-label">Link-in-Bio Views</div>
               <div class="analytic-sub">Direct /@handle visitors</div>
             </div>
+            <div class="creator-analytic-card" id="studioSubscribersMetricCard" style="cursor: pointer;" title="Click to view users with access">
+              <span class="analytic-icon">👥</span>
+              <div class="analytic-num" id="studioOverviewSubscribersCount">0</div>
+              <div class="analytic-label">Users With Access</div>
+              <div class="analytic-sub">Click to view list →</div>
+            </div>
+          </div>
+
+          <!-- Top Performing Recipes Leaderboard -->
+          <div class="creator-studio-section" id="studioTopRecipesSection" style="margin-bottom: 18px;">
+            <div class="creator-studio-section-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+              <div>
+                <h3 class="creator-studio-section-title" style="margin: 0;">🔥 Top Performing Recipes</h3>
+                <p style="font-size: 0.8rem; color: #94a3b8; margin: 3px 0 0 0;">Your most-spun recipes ranked by follower batch activity and ratings.</p>
+              </div>
+              <span class="creator-studio-badge">Top 5 Leaderboard</span>
+            </div>
+            <div id="studioTopRecipesList" style="display: flex; flex-direction: column; gap: 8px; margin-top: 12px;">
+              <div style="text-align: center; padding: 16px; color: #94a3b8; font-size: 0.84rem;">Loading top recipes...</div>
+            </div>
           </div>
 
           <!-- Audience Pantry Demand Radar Section -->
@@ -2750,6 +2770,24 @@
 
         <!-- TAB 2: RECIPES & SAMPLERS -->
         <div id="creatorPanelRecipes" class="creator-studio-tab-panel" style="display: none;">
+          <!-- Quick Add Recipe Banner inside Recipes Tab -->
+          <div class="creator-studio-section" style="margin-bottom: 18px; background: linear-gradient(135deg, rgba(236, 72, 153, 0.12) 0%, rgba(139, 92, 246, 0.12) 100%); border-color: rgba(236, 72, 153, 0.3);">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+              <div>
+                <h3 class="creator-studio-section-title" style="margin: 0;">➕ Add a New Recipe to Your Page</h3>
+                <p style="font-size: 0.8rem; color: #cbd5e1; margin: 3px 0 0 0;">Auto-publishes directly to your creator book and storefront with full macro &amp; creaminess scoring.</p>
+              </div>
+              <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <button type="button" class="btn-primary btn-sm" id="btnStudioTabAddRecipe" style="padding: 8px 14px; font-weight: 700;">
+                  <span>✨ Build-a-Pint Wizard</span>
+                </button>
+                <button type="button" class="btn-secondary btn-sm" id="btnStudioTabSmartPaste" style="padding: 8px 14px;">
+                  <span>📝 Quick-Paste Text</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
           <!-- Creator Packs & Collections Management -->
           <div class="creator-studio-section" style="margin-bottom: 18px;">
             <div class="creator-studio-section-header">
