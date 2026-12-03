@@ -7377,6 +7377,7 @@
 
     try {
       renderCreatorPortalContent();
+      switchCreatorStudioTab('overview');
     } catch (e) {
       console.warn('renderCreatorPortalContent warning:', e);
     }
@@ -7385,6 +7386,25 @@
     modal.setAttribute('aria-hidden', 'false');
     lockBackgroundScroll();
   }
+
+  function switchCreatorStudioTab(tabName) {
+    const panels = {
+      overview: document.getElementById('creatorPanelOverview'),
+      recipes: document.getElementById('creatorPanelRecipes'),
+      brand: document.getElementById('creatorPanelBrand'),
+      vips: document.getElementById('creatorPanelVips')
+    };
+    const btns = document.querySelectorAll('.creator-studio-tab-btn[data-creator-tab]');
+    btns.forEach(b => {
+      const isActive = b.dataset.creatorTab === tabName;
+      b.classList.toggle('active', isActive);
+      b.setAttribute('aria-selected', isActive ? 'true' : 'false');
+    });
+    Object.entries(panels).forEach(([key, panel]) => {
+      if (panel) panel.style.display = (key === tabName) ? 'block' : 'none';
+    });
+  }
+  window.switchCreatorStudioTab = switchCreatorStudioTab;
 
   function closeCreatorPortalModal() {
     const modal = document.getElementById('creatorPortalModalOverlay');
@@ -20720,6 +20740,8 @@ ${includeHashtags ? '#ninjacreami #ninjacreamirecipe #proteinicecream #highprote
     if (tabFeedbackBadge) tabFeedbackBadge.textContent = pendingFeedbackCount;
   }
 
+  let adminUserSort = 'newest';
+
   function renderAdminUsers() {
     if (!adminUsersList) return;
 
@@ -20744,6 +20766,21 @@ ${includeHashtags ? '#ninjacreami #ninjacreamirecipe #proteinicecream #highprote
         if (!nameMatch && !emailMatch && !roleMatch && !subMatch && !capStr.includes(q) && !capMatch) return false;
       }
       return true;
+    });
+
+    filtered.sort((a, b) => {
+      if (adminUserSort === 'active') {
+        return (b.last_active || b.created_at || '').localeCompare(a.last_active || a.created_at || '');
+      }
+      if (adminUserSort === 'pantry') {
+        const pa = Array.isArray(a.pantry) ? a.pantry.length : 0;
+        const pb = Array.isArray(b.pantry) ? b.pantry.length : 0;
+        return pb - pa;
+      }
+      if (adminUserSort === 'name') {
+        return (a.name || a.email || '').toLowerCase().localeCompare((b.name || b.email || '').toLowerCase());
+      }
+      return (b.created_at || '').localeCompare(a.created_at || '');
     });
 
     if (filtered.length === 0) {
@@ -22922,6 +22959,61 @@ ${includeHashtags ? '#ninjacreami #ninjacreamirecipe #proteinicecream #highprote
         parentCard.addEventListener('click', () => switchAdminTab('creators'));
       }
     }
+
+    // Wire Creator Studio tab switcher
+    document.querySelectorAll('.creator-studio-tab-btn[data-creator-tab]').forEach(btn => {
+      btn.addEventListener('click', () => switchCreatorStudioTab(btn.dataset.creatorTab));
+    });
+
+    // Wire collapsible View-As Role Switcher in Admin Portal
+    const btnToggleAdminMimicBar = document.getElementById('btnToggleAdminMimicBar');
+    const adminMimicButtonsRow = document.getElementById('adminMimicButtonsRow');
+    const adminPortalMimicSection = document.getElementById('adminPortalMimicSection');
+    if (btnToggleAdminMimicBar && adminMimicButtonsRow) {
+      btnToggleAdminMimicBar.addEventListener('click', () => {
+        const isExpanded = adminMimicButtonsRow.style.display !== 'none';
+        adminMimicButtonsRow.style.display = isExpanded ? 'none' : 'flex';
+        if (adminPortalMimicSection) adminPortalMimicSection.classList.toggle('admin-mimic-collapsed', isExpanded);
+        btnToggleAdminMimicBar.setAttribute('aria-expanded', isExpanded ? 'false' : 'true');
+        btnToggleAdminMimicBar.innerHTML = isExpanded ? '<span>▾ Show Role Switcher</span>' : '<span>▴ Hide Role Switcher</span>';
+      });
+    }
+
+    // Wire Admin User Sort Dropdown
+    const adminUserSortSelect = document.getElementById('adminUserSortSelect');
+    if (adminUserSortSelect) {
+      adminUserSortSelect.addEventListener('change', (e) => {
+        adminUserSort = e.target.value || 'newest';
+        adminUsersCurrentPage = 1;
+        renderAdminUsers();
+      });
+    }
+
+    // Make remaining Admin stat cards interactive quick-filters
+    const bindAdminStatFilter = (id, onClick) => {
+      const el = document.getElementById(id);
+      const card = el ? el.closest('.admin-stat-card') : null;
+      if (card) {
+        card.style.cursor = 'pointer';
+        card.addEventListener('click', onClick);
+      }
+    };
+    const applyUserQuickFilter = (role) => {
+      switchAdminTab('users');
+      adminFilterRole = role;
+      adminUsersCurrentPage = 1;
+      if (adminRoleFilterPills) {
+        adminRoleFilterPills.querySelectorAll('button').forEach(b => {
+          b.classList.toggle('active', b.dataset.role === role);
+        });
+      }
+      renderAdminUsers();
+    };
+    bindAdminStatFilter('adminTotalUsers', () => applyUserQuickFilter('all'));
+    bindAdminStatFilter('adminTotalAdmins', () => applyUserQuickFilter('admin'));
+    bindAdminStatFilter('adminTotalAllAccess', () => applyUserQuickFilter('allaccess'));
+    bindAdminStatFilter('adminTotalClaims', () => switchAdminTab('claims'));
+    bindAdminStatFilter('adminTotalFeedback', () => switchAdminTab('feedback'));
 
     if (adminUserSearchInput) {
       adminUserSearchInput.addEventListener('input', (e) => {

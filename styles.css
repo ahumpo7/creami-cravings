@@ -19124,6 +19124,76 @@ body.modal-open .btn-back-to-top {
   transform: translateY(-1px);
 }
 
+/* Creator Studio Tab Navigation & UX Enhancements */
+.creator-studio-tab-bar {
+  display: flex;
+  gap: 8px;
+  padding: 6px;
+  background: rgba(15, 23, 42, 0.75);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.creator-studio-tab-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.creator-studio-tab-btn {
+  flex: 1;
+  min-width: max-content;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 14px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.creator-studio-tab-btn:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: #f8fafc;
+}
+
+.creator-studio-tab-btn.active {
+  background: linear-gradient(135deg, rgba(236, 72, 153, 0.2) 0%, rgba(139, 92, 246, 0.2) 100%);
+  border-color: rgba(236, 72, 153, 0.45);
+  color: #f9a8d4;
+  font-weight: 700;
+  box-shadow: 0 2px 10px rgba(236, 72, 153, 0.15);
+}
+
+/* Admin Collapsible View-As & Interactive Stat Cards */
+.admin-mimic-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.admin-portal-mimic-card.admin-mimic-collapsed {
+  padding: 10px 16px;
+}
+
+.admin-stat-card {
+  transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.admin-stat-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(236, 72, 153, 0.45);
+}
+
 
 
 
