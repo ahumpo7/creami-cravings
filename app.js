@@ -7385,6 +7385,12 @@
     modal.classList.add('active');
     modal.setAttribute('aria-hidden', 'false');
     lockBackgroundScroll();
+    resetCreatorPortalScroll();
+  }
+
+  function resetCreatorPortalScroll() {
+    const bodyEl = document.querySelector('#creatorPortalModalOverlay .creator-portal-body');
+    if (bodyEl) bodyEl.scrollTop = 0;
   }
 
   function switchCreatorStudioTab(tabName) {
@@ -7403,12 +7409,14 @@
     Object.entries(panels).forEach(([key, panel]) => {
       if (panel) panel.style.display = (key === tabName) ? 'block' : 'none';
     });
+    resetCreatorPortalScroll();
   }
   window.switchCreatorStudioTab = switchCreatorStudioTab;
 
   function closeCreatorPortalModal() {
     const modal = document.getElementById('creatorPortalModalOverlay');
     if (!modal) return;
+    resetCreatorPortalScroll();
     modal.classList.remove('active');
     modal.setAttribute('aria-hidden', 'true');
     unlockBackgroundScroll();
@@ -20119,6 +20127,8 @@ ${includeHashtags ? '#ninjacreami #ninjacreamirecipe #proteinicecream #highprote
       adminModalOverlay.classList.add('active');
       adminModalOverlay.setAttribute('aria-hidden', 'false');
       lockBackgroundScroll();
+      const adminDialog = adminModalOverlay.querySelector('.admin-modal-content');
+      if (adminDialog) adminDialog.scrollTop = 0;
       switchAdminTab('users');
       fetchAdminUsers();
       fetchAdminClaims();
@@ -20129,6 +20139,8 @@ ${includeHashtags ? '#ninjacreami #ninjacreamirecipe #proteinicecream #highprote
 
   function closeAdminPortal() {
     if (adminModalOverlay) {
+      const adminDialog = adminModalOverlay.querySelector('.admin-modal-content');
+      if (adminDialog) adminDialog.scrollTop = 0;
       adminModalOverlay.classList.remove('active');
       adminModalOverlay.setAttribute('aria-hidden', 'true');
       unlockBackgroundScroll();
