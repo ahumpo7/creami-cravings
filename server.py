@@ -1884,12 +1884,12 @@ class RecipeServer(http.server.SimpleHTTPRequestHandler):
                 is_admin_acct = (role == 'admin')
                 is_owner = (u.get('creatorId') == creator_id)
 
-                if not (matched_packs or is_vip_circle or is_all_access or is_admin_acct or is_owner):
+                if not (matched_packs or is_vip_circle or is_all_access or is_admin_acct):
+                    continue
+                if is_owner:
                     continue
 
-                if is_owner:
-                    access_type = 'Creator'
-                elif is_vip_circle:
+                if is_vip_circle:
                     access_type = 'VIP Circle'
                     counts['vips'] += 1
                 elif matched_packs:
