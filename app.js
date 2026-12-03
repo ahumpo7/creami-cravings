@@ -7471,9 +7471,13 @@
         return;
       }
       creatorSubscribersState = Array.isArray(data.subscribers) ? data.subscribers : [];
+      const totalSubs = creatorSubscribersState.length;
       if (badgeEl) {
-        const total = creatorSubscribersState.length;
-        badgeEl.textContent = `${total} ${total === 1 ? 'User' : 'Users'}`;
+        badgeEl.textContent = `${totalSubs} ${totalSubs === 1 ? 'User' : 'Users'}`;
+      }
+      const overviewCountEl = document.getElementById('studioOverviewSubscribersCount');
+      if (overviewCountEl) {
+        overviewCountEl.textContent = totalSubs.toLocaleString();
       }
       renderCreatorSubscribersList();
     } catch (e) {
@@ -7624,9 +7628,9 @@
     const spinsEl = document.getElementById('studioTotalSpins');
     const totalRecEl = document.getElementById('studioTotalRecipes');
     const topRecEl = document.getElementById('studioTopRecipe');
-    if (spinsEl) spinsEl.textContent = totalSpins > 0 ? totalSpins.toLocaleString() : '142';
-    if (totalRecEl) totalRecEl.textContent = creatorRecipes.length > 0 ? creatorRecipes.length : '243';
-    if (topRecEl) topRecEl.textContent = topRecipe ? topRecipe.name : 'Oreo McFlurry';
+    if (spinsEl) spinsEl.textContent = totalSpins.toLocaleString();
+    if (totalRecEl) totalRecEl.textContent = creatorRecipes.length.toLocaleString();
+    if (topRecEl) topRecEl.textContent = topRecipe ? topRecipe.name : (creatorRecipes[0] ? creatorRecipes[0].name : '—');
 
     // 2b. Live Telemetry Analytics & Pantry Demand Radar
     loadCreatorStudioAnalytics(creatorId);
@@ -7698,15 +7702,35 @@
       if (data.status !== 'ok') return;
 
       // Update Spins
-      if (typeof data.totalSpins === 'number' && data.totalSpins > 0) {
+      if (typeof data.totalSpins === 'number') {
         const spinsEl = document.getElementById('studioTotalSpins');
         if (spinsEl) spinsEl.textContent = data.totalSpins.toLocaleString();
       }
 
-      // Update Top Recipe
+      // Update Top Recipe & Leaderboard
+      const topListEl = document.getElementById('studioTopRecipesList');
       if (data.topRecipes && data.topRecipes.length > 0) {
         const topRecEl = document.getElementById('studioTopRecipe');
         if (topRecEl) topRecEl.textContent = data.topRecipes[0].name;
+        if (topListEl) {
+          topListEl.innerHTML = data.topRecipes.slice(0, 5).map((r, idx) => `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;background:rgba(15,23,42,0.6);border:1px solid rgba(255,255,255,0.08);border-radius:10px;padding:9px 14px;">
+              <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                <span style="font-weight:800;color:${idx === 0 ? '#fbbf24' : '#94a3b8'};font-size:0.86rem;width:20px;">#${idx + 1}</span>
+                <div style="min-width:0;">
+                  <div style="font-weight:700;color:#f8fafc;font-size:0.86rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(r.name)}</div>
+                  <div style="font-size:0.74rem;color:#94a3b8;">${escapeHtml(r.category || 'Recipe')}</div>
+                </div>
+              </div>
+              <div style="display:flex;align-items:center;gap:10px;flex-shrink:0;">
+                <span style="font-size:0.78rem;color:#fbbf24;font-weight:700;">⭐ ${r.rating || '5.0'}</span>
+                <span style="font-size:0.76rem;background:rgba(236,72,153,0.16);color:#f9a8d4;padding:3px 9px;border-radius:999px;font-weight:700;">🍨 ${r.spins || 0} spins</span>
+              </div>
+            </div>
+          `).join('');
+        }
+      } else if (topListEl) {
+        topListEl.innerHTML = '<div style="text-align:center;padding:16px;color:#94a3b8;font-size:0.84rem;">No published recipes yet — add your first recipe in the Recipes tab!</div>';
       }
 
       // Update Click & Conversion Analytics
@@ -19834,6 +19858,13 @@ ${includeHashtags ? '#ninjacreami #ninjacreamirecipe #proteinicecream #highprote
     initBuildAPint();
     updateRecipeCategorySelectors();
 
+    // Auto-default to the creator's first cookbook when logged in as a creator
+    const bapCatSelect = document.getElementById('bapCategory');
+    if (bapCatSelect && currentUser && currentUser.role === 'creator') {
+      const nonCustomOpt = Array.from(bapCatSelect.options).find(opt => opt.value && opt.value !== 'Custom');
+      if (nonCustomOpt) bapCatSelect.value = nonCustomOpt.value;
+    }
+
     const modalMainTitle = document.getElementById('bapModalMainTitle');
     const modalSubTitle = document.getElementById('bapModalSubTitle');
     if (modalMainTitle && modalSubTitle) {
@@ -19893,6 +19924,13 @@ ${includeHashtags ? '#ninjacreami #ninjacreamirecipe #proteinicecream #highprote
     if (customRecipeForm) customRecipeForm.reset();
     initBuildAPint();
     updateRecipeCategorySelectors();
+
+    // Auto-default to the creator's first cookbook when logged in as a creator
+    const bapCatSelect = document.getElementById('bapCategory');
+    if (bapCatSelect && currentUser && currentUser.role === 'creator') {
+      const nonCustomOpt = Array.from(bapCatSelect.options).find(opt => opt.value && opt.value !== 'Custom');
+      if (nonCustomOpt) bapCatSelect.value = nonCustomOpt.value;
+    }
 
     // Switch to manual mode
     setBapMode('manual');
@@ -23611,6 +23649,27 @@ ${includeHashtags ? '#ninjacreami #ninjacreamirecipe #proteinicecream #highprote
         closeCreatorPortalModal();
         openSmartPasteModal();
       });
+    }
+
+    const btnStudioTabAddRecipe = document.getElementById('btnStudioTabAddRecipe');
+    if (btnStudioTabAddRecipe) {
+      btnStudioTabAddRecipe.addEventListener('click', () => {
+        closeCreatorPortalModal();
+        openCustomRecipeModal();
+      });
+    }
+
+    const btnStudioTabSmartPaste = document.getElementById('btnStudioTabSmartPaste');
+    if (btnStudioTabSmartPaste) {
+      btnStudioTabSmartPaste.addEventListener('click', () => {
+        closeCreatorPortalModal();
+        openSmartPasteModal();
+      });
+    }
+
+    const studioSubscribersMetricCard = document.getElementById('studioSubscribersMetricCard');
+    if (studioSubscribersMetricCard) {
+      studioSubscribersMetricCard.addEventListener('click', () => switchCreatorStudioTab('vips'));
     }
 
     const btnModeSmartPaste = document.getElementById('btnModeSmartPaste');
