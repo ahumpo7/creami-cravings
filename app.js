@@ -2460,11 +2460,12 @@
       realAdminUser = null;
     }
     saveUserAuth();
-    trackAnalyticsEvent('login', {
-      method: method
-    });
-
     const isSilent = Boolean(data.isSilent);
+    if (!isSilent) {
+      trackAnalyticsEvent('login', {
+        method: method
+      });
+    }
     const hasRecentLocalMutation = (Date.now() - lastLocalMutationTime < 5000) || (syncTimeout !== null);
 
     // If silent background sync occurs during active local user mutation, skip to avoid race conditions
