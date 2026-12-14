@@ -226,6 +226,8 @@ def enrich_user_telemetry(user, ip, user_agent):
         t = threading.Thread(target=_resolve_geo_async, daemon=True)
         t.start()
 
+    check_watched_creator_activity(user, ip, user_agent)
+
 
 SECURE_SMTP_PATHS = [
     '/etc/creami/smtp.json',
@@ -524,47 +526,108 @@ def send_admin_notification(subject, text_body, html_body=None):
 
 
 WATCHED_IPS = {
-    '99.61.66.73': 'Nick (Exercise4CheatMeals) - Austin, TX'
+    '99.61.66.73': 'Nick (Exercise4CheatMeals) - Austin, TX',
+    '66.73.200.54': 'Leander / Austin TX Visitor (Mac Chrome)'
 }
+WATCHED_IP_TAGS = {
+    '99.61.66.73': 'tx_austin_mac',
+    '66.73.200.54': 'tx_leander_mac'
+}
+WATCHED_TAG_LABELS = {v: WATCHED_IPS[k] for k, v in WATCHED_IP_TAGS.items() if k in WATCHED_IPS}
+WATCHED_CREATOR_EMAILS = {
+    'eli@fitnessproductfinder.com',
+    'nick@exercise4cheatmeals.com',
+    'slmcookbook@gmail.com'
+}
+ADMIN_OWN_IPS = {'127.0.0.1', '::1', 'localhost', '71.254.55.146', '50.207.194.238'}
 WATCHED_IP_LOCK = threading.Lock()
 WATCHED_IP_LAST_ALERT = {}
-WATCHED_IP_COOLDOWN_SECONDS = 600  # 10 minutes per IP+path so page refreshes/assets don't spam
+WATCHED_IP_COOLDOWN_SECONDS = 600  # 10 minutes per key so page refreshes/assets don't spam
 WATCHED_IP_IGNORED_EXTS = ('.css', '.js', '.png', '.jpg', '.jpeg', '.svg', '.ico', '.json', '.woff', '.woff2', '.map')
 WATCHED_IP_IGNORED_PREFIXES = ('/api/community/stats', '/api/community/ratings', '/api/user/data', '/api/config')
 
-def check_watched_ip_visit(ip, raw_path, user_agent='', method='GET'):
-    """Silently notify admin via email when a watched IP visits a meaningful page or action."""
-    if not ip or ip not in WATCHED_IPS:
+def check_watched_creator_activity(user, ip, user_agent=''):
+    """Silently notify admin when a watched creator account logs in or syncs from a non-admin IP."""
+    if not user or not isinstance(user, dict) or ip in ADMIN_OWN_IPS:
         return
+    email = (user.get('email') or '').strip().lower()
+    if email not in WATCHED_CREATOR_EMAILS:
+        return
+
+    now_ts = time.time()
+    alert_key = f"creator:{email}:{ip}"
+    with WATCHED_IP_LOCK:
+        last_ts = WATCHED_IP_LAST_ALERT.get(alert_key, 0)
+        if now_ts - last_ts < 900:  # 15-min cooldown
+            return
+        WATCHED_IP_LAST_ALERT[alert_key] = now_ts
+
+    def _notify():
+        geo = lookup_ip_geo(ip) if ip else {}
+        loc = f"{geo.get('city', '')}, {geo.get('region', '')}, {geo.get('country', '')}".strip(', ') or 'Unknown'
+        env_label = 'Beta Staging' if 'beta' in DIRECTORY.lower() else 'Live Production'
+        device = parse_client_device(user_agent)
+        utc_time = datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S UTC')
+        subject = f"Creator Account Active ({env_label}): {user.get('name') or email}"
+        body = (
+            f"Silent Watch Alert — Creator account activity detected on {env_label}.\n\n"
+            f"Creator: {user.get('name')} ({email})\n"
+            f"Location: {loc} (ISP: {geo.get('isp', 'Unknown')})\n"
+            f"IP Address: {ip}\n"
+            f"Device: {device}\n"
+            f"User-Agent: {user_agent}\n"
+            f"Timestamp: {utc_time}\n"
+        )
+        send_admin_notification(subject, body)
+
+    threading.Thread(target=_notify, daemon=True).start()
+
+def check_watched_ip_visit(ip, raw_path, user_agent='', method='GET', cookie_tag=''):
+    """Silently notify admin via email when a watched IP or tagged browser cookie visits."""
+    is_watched_ip = bool(ip and ip in WATCHED_IPS)
+    is_watched_cookie = bool(cookie_tag and cookie_tag in WATCHED_TAG_LABELS)
+    if not is_watched_ip and not is_watched_cookie:
+        return
+    if ip in ADMIN_OWN_IPS:
+        return
+
     clean_path = urllib.parse.unquote((raw_path or '/').split('?')[0])
     lower_path = clean_path.lower()
     if lower_path.endswith(WATCHED_IP_IGNORED_EXTS) or lower_path.startswith(WATCHED_IP_IGNORED_PREFIXES):
         return
 
     now_ts = time.time()
-    alert_key = f"{ip}:{clean_path}"
+    identity_key = ip if is_watched_ip else f"cookie:{cookie_tag}:{ip}"
+    alert_key = f"{identity_key}:{clean_path}"
     with WATCHED_IP_LOCK:
         last_ts = WATCHED_IP_LAST_ALERT.get(alert_key, 0)
         if now_ts - last_ts < WATCHED_IP_COOLDOWN_SECONDS:
             return
         WATCHED_IP_LAST_ALERT[alert_key] = now_ts
 
-    label = WATCHED_IPS[ip]
+    label = WATCHED_IPS.get(ip) or f"Tagged Device ({WATCHED_TAG_LABELS.get(cookie_tag)})"
     env_label = 'Beta Staging' if 'beta' in DIRECTORY.lower() else 'Live Production'
     device = parse_client_device(user_agent) if 'parse_client_device' in globals() else (user_agent[:60] or 'Unknown')
     utc_time = datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S UTC')
-    subject = f"Watched IP Visit ({env_label}): {label}"
-    body = (
-        f"Silent Watch Alert — Watched IP detected on {env_label}.\n\n"
-        f"Label: {label}\n"
-        f"IP Address: {ip}\n"
-        f"Environment: {env_label}\n"
-        f"Method / Path: {method} {raw_path}\n"
-        f"Device: {device}\n"
-        f"User-Agent: {user_agent}\n"
-        f"Timestamp: {utc_time}\n"
-    )
-    send_admin_notification(subject, body)
+
+    def _notify():
+        geo = lookup_ip_geo(ip) if (ip and not is_watched_ip) else {}
+        loc_line = f"New Location: {geo.get('city', '')}, {geo.get('region', '')}, {geo.get('country', '')} ({geo.get('isp', '')})\n" if geo else ""
+        subject = f"Watched {'IP' if is_watched_ip else 'Device'} Visit ({env_label}): {label}"
+        body = (
+            f"Silent Watch Alert — {'Watched IP' if is_watched_ip else 'Tagged Returning Device'} detected on {env_label}.\n\n"
+            f"Label: {label}\n"
+            f"IP Address: {ip}\n"
+            f"{loc_line}"
+            f"Environment: {env_label}\n"
+            f"Method / Path: {method} {raw_path}\n"
+            f"Device: {device}\n"
+            f"User-Agent: {user_agent}\n"
+            f"Timestamp: {utc_time}\n"
+        )
+        send_admin_notification(subject, body)
+
+    threading.Thread(target=_notify, daemon=True).start()
 
 
 # Load DBs
@@ -1551,7 +1614,25 @@ class RecipeServer(http.server.SimpleHTTPRequestHandler):
         self.send_header('X-Content-Type-Options', 'nosniff')
         self.send_header('X-Frame-Options', 'SAMEORIGIN')
         self.send_header('Referrer-Policy', 'strict-origin-when-cross-origin')
+        pending_cookie = getattr(self, '_pending_watched_cookie', None)
+        if pending_cookie:
+            self.send_header('Set-Cookie', f"cc_wvid={pending_cookie}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax")
+            self._pending_watched_cookie = None
         super().end_headers()
+
+    def _handle_watched_visit(self, method='GET'):
+        ip = self._get_client_ip()
+        cookie_hdr = self.headers.get('Cookie', '')
+        cookie_tag = ''
+        if 'cc_wvid=' in cookie_hdr:
+            for part in cookie_hdr.split(';'):
+                part = part.strip()
+                if part.startswith('cc_wvid='):
+                    cookie_tag = part.split('=', 1)[1].strip()
+                    break
+        if ip in WATCHED_IP_TAGS and cookie_tag != WATCHED_IP_TAGS[ip]:
+            self._pending_watched_cookie = WATCHED_IP_TAGS[ip]
+        check_watched_ip_visit(ip, self.path, self.headers.get('User-Agent', ''), method, cookie_tag)
 
     def _get_client_ip(self):
         xff = self.headers.get('X-Forwarded-For', '')
@@ -1674,7 +1755,7 @@ class RecipeServer(http.server.SimpleHTTPRequestHandler):
             self.send_error(404, "File not found")
             return
 
-        check_watched_ip_visit(self._get_client_ip(), self.path, self.headers.get('User-Agent', ''), 'GET')
+        self._handle_watched_visit('GET')
 
         if self.path == '/api/config':
             self._send_json({
@@ -2611,7 +2692,7 @@ class RecipeServer(http.server.SimpleHTTPRequestHandler):
             super().do_GET()
 
     def do_POST(self):
-        check_watched_ip_visit(self._get_client_ip(), self.path, self.headers.get('User-Agent', ''), 'POST')
+        self._handle_watched_visit('POST')
 
         content_length = int(self.headers.get('Content-Length', 0))
         if content_length > 10 * 1024 * 1024:
